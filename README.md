@@ -1,8 +1,23 @@
-# On the Resilience of Text-to-Video Diffusion Model Inference to Random Bitwise Faults
+## On the Resilience of Text-to-Video Diffusion Models to Hardware Faults [[F2S@ICML 2026]](https://openreview.net/forum?id=Z6btrHmuZF)
 
-This repository contains code for evaluating the resilience of T2V diffusion models under memory and computational faults.
+This repository contains the code for reproducing the results of our workshop paper:
 
-## Setup
+- [On the Resilience of Text-to-Video Diffusion Models to Hardware Faults](https://openreview.net/pdf?id=Z6btrHmuZF)
+- **[Zachary Coalson](https://zachcoalson.com)**, A M Aahad, Stella Doehring, Zane Ma, [Sanghyun Hong](https://sanghyun-hong.com)
+
+&nbsp;
+
+----
+
+### Abstract 
+
+We present the first systematic study of the resilience of text-to-video (T2V) diffusion models under random hardware-level faults. While T2V models are widely used for automated video generation due to their ability to produce high-quality, temporally coherent, and realistic videos, their iterative denoising process and spatiotemporal dependencies introduce unique failure modes. We perform an extensive fault-injection study covering both computational and memory faults across three T2V models and a representative benchmark. Our results show that (1) a single fault can degrade overall performance by up to 3.7%, with semantic correctness more affected than perceptual quality; (2) memory faults are more damaging than computational faults, high-order exponent bits are particularly vulnerable, and the widely-used bfloat16 is more susceptible than alternative formats; and (3) 7–28% of faults cause visible artifacts, including semantic changes such as added objects, suggesting that single faults are sufficient to alter output semantics. Our findings reveal reliability risks in deployed T2V systems and motivate further research on improving fault resilience.
+
+&nbsp;
+
+----
+
+### Setup
 
 Base environment (for video generation):
 
@@ -25,7 +40,11 @@ pip install -r requirements_vbench.txt
 python -m pip install --no-build-isolation "git+https://github.com/facebookresearch/detectron2.git"  # Manually install Detectron2 for VBench
 ```
 
-## Experiments
+&nbsp;
+
+----
+
+### Experiments
 
 Supported models: [OpenSora](https://arxiv.org/abs/2412.20404) (`opensora`), [CogVideoX-2B](https://arxiv.org/abs/2408.06072) (`cogvideox`), and [Latte](https://arxiv.org/abs/2401.03048) (`latte`).
 
@@ -35,7 +54,7 @@ Unless instructed otherwise, use the `t2v` conda environment. For all experiment
 cd src
 ```
 
-## Generate and evaluate fault-free videos
+#### Generate and evaluate fault-free videos
 
 Edit `vbench_generate.sh` to set `model_name` (`opensora`, `cogvideox`, `latte`) and `dtype` (`fp16`, `bf16`, `fp32`), then run (generates all 550 prompts in one pass):
 
@@ -51,7 +70,7 @@ Results are saved to `../results/vbench/<model>/<dtype>/videos/`. To evaluate on
 
 Scores are saved to `../results/vbench/<model>/<dtype>/evaluation/`.
 
-## Generate and evaluate videos under fault-injection
+#### Generate and evaluate videos under fault-injection
 
 Two fault types are supported:
 
@@ -85,3 +104,57 @@ Results are saved to `../results/vbench_with_faults/<model>/<fault_type>_<num_bi
 ```
 
 Aggregated scores are written alongside the per-trial evaluation directories.
+
+&nbsp;
+
+----
+
+### Contributing
+
+Contributions of new models and fault models are welcome. Both are designed to be added with minimal changes.
+
+#### Adding a new T2V model
+
+1. **Implement the pipeline** — add a pipeline (and transformer if needed) under `src/videosys/pipelines/<model_name>/`, following the pattern of existing pipelines such as `src/videosys/pipelines/cogvideox/`.
+
+2. **Register the model** — add three entries in [`src/utils/configs.py`](src/utils/configs.py):
+   - `MODEL_CONFIGS` — a lambda returning the model's `VideoSysConfig` object.
+   - `NUM_INFERENCE_STEPS` — the number of denoising steps used during inference.
+   - `get_vbench_generation_kwargs()` — a branch returning generation kwargs appropriate for VBench evaluation.
+
+3. **Expose the model name** — add the new name to the `--model_name` `choices` list in both [`src/vbench_generate.py`](src/vbench_generate.py) and [`src/vbench_generate_with_faults.py`](src/vbench_generate_with_faults.py).
+
+#### Adding a new fault model
+
+1. **Implement the fault class** — create a new file in [`src/fault_injection/`](src/fault_injection/) that subclasses `FaultInjector` from [`src/fault_injection/base.py`](src/fault_injection/base.py) and implements four methods:
+   - `inject()` — apply the fault to the model.
+   - `restore()` — revert the model to its pre-fault state.
+   - `get_metadata()` — return a dict (with a `fault_type` key) containing all information needed to reproduce the fault.
+   - `from_metadata(engine, metadata)` — class method that reconstructs a fault injector from saved metadata.
+
+2. **Register the fault** — add the new class to `FAULT_REGISTRY` in [`src/fault_injection/utils.py`](src/fault_injection/utils.py) and import it in [`src/fault_injection/__init__.py`](src/fault_injection/__init__.py).
+
+3. **Expose the fault type** — add the new name to the `--fault_type` `choices` in [`src/vbench_generate_with_faults.py`](src/vbench_generate_with_faults.py) and handle instantiation in the `if/else` block around line 56.
+
+&nbsp;
+
+----
+
+### Cite Our Work
+
+Please cite our work if you find this source code helpful.
+
+```
+    @inproceedings{coalson2026on,
+        title     = {On the Resilience of Text-to-Video Diffusion Models to Hardware Faults},
+        author    = {Zachary Coalson and A M Aahad and Stella Doehring and Zane Ma and Sanghyun Hong},
+        booktitle = {ICML Workshop on From Frames to Stories (F2S)},
+        year      = {2026}
+    }
+```
+
+&nbsp;
+
+---
+
+Please contact Zachary Coalson (coalsonz@oregonstate.edu) for any questions and recommendations.
